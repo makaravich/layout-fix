@@ -1,6 +1,8 @@
 mod daemon;
+mod hotkey;
 mod log;
 mod selection;
+mod settings;
 mod state;
 
 use std::io::Read;
@@ -50,6 +52,8 @@ enum Command {
     Layouts,
     /// Run in the background: hotkeys for word, phrase and selection.
     Daemon,
+    /// Open the settings window.
+    Settings,
     /// Settings file: show, create or check it.
     Config {
         #[command(subcommand)]
@@ -82,8 +86,10 @@ fn main() -> Result<()> {
     }
 
     let cli = Cli::parse();
-    if let Command::Config { action } = &cli.command {
-        return config_command(action, cli.layouts.as_deref());
+    match &cli.command {
+        Command::Config { action } => return config_command(action, cli.layouts.as_deref()),
+        Command::Settings => return settings::run(),
+        _ => {}
     }
     // A broken settings file must not break the hotkey: fall back to defaults.
     let cfg = Config::load().unwrap_or_else(|e| {
@@ -123,12 +129,12 @@ fn main() -> Result<()> {
             selection::run(&set, &cfg, to, &mut kbd)?;
         }
         Command::Daemon => daemon::run(set, cfg)?,
-        Command::Config { .. } => unreachable!("handled above"),
+        Command::Config { .. } | Command::Settings => unreachable!("handled above"),
     }
     Ok(())
 }
 
-fn load_set(layouts: Option<&str>) -> Result<LayoutSet> {
+pub(crate) fn load_set(layouts: Option<&str>) -> Result<LayoutSet> {
     let names = match layouts {
         Some(list) => system::parse_lists(list, ""),
         None => system::configured_layouts()

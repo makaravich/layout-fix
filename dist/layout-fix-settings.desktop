@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=layout-fix Settings
+Comment=Fix text typed in the wrong keyboard layout
+Exec=layout-fix settings
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;Utility;
+Keywords=keyboard;layout;punto;switcher;
+StartupWMClass=layout-fix-settings

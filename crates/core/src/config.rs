@@ -10,10 +10,24 @@ use crate::{LayoutSet, Script};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    pub ui: UiConfig,
     pub hotkeys: HotkeysConfig,
     pub selection: SelectionConfig,
     pub convert: ConvertConfig,
     pub cycle: CycleConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UiConfig {
+    /// Show the tray icon (read when the daemon starts).
+    pub tray: bool,
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self { tray: true }
+    }
 }
 
 /// Hotkeys handled by `layout-fix daemon`, e.g. "Ctrl+Pause".
@@ -123,6 +137,11 @@ impl Default for CycleConfig {
 
 /// Commented template written by `layout-fix config init`.
 pub const TEMPLATE: &str = r#"# layout-fix settings. Remove a line to get its default back.
+# `layout-fix settings` opens a window for the same options.
+
+[ui]
+# Tray icon with an on/off switch and a menu (applies on daemon restart).
+tray = true
 
 [hotkeys]
 # Used by `layout-fix daemon`. Modifiers: Ctrl, Shift, Alt, Meta.

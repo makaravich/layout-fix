@@ -13,7 +13,9 @@ categories = ["command-line-utilities"]
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
 evdev = "0.13.2"
+ksni = { version = "0.3.9", default-features = false, features = ["async-io", "blocking"] }
 layout-fix-backends = { version = "0.1.0", path = "../backends" }
 layout-fix-core = { version = "0.1.0", path = "../core" }
 serde = { version = "1.0.230", features = ["derive"] }

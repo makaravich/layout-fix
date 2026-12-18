@@ -8,3 +8,7 @@ edition = "2024"
 license = "MIT"
 repository = "https://github.com/makaravich/layout-fix"
 authors = ["Dzmitry Makarski <d.makarski@gmail.com>"]
+
+[profile.release]
+strip = true
+lto = "thin"

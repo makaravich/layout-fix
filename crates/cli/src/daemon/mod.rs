@@ -4,12 +4,16 @@
 //! do not wait for the compositor to accept a new device.
 
 mod buffer;
-mod hotkey;
 mod input;
+mod tray;
 
 use std::{
     collections::HashSet,
-    sync::mpsc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread::sleep,
     time::{Duration, Instant, SystemTime},
 };
@@ -24,8 +28,10 @@ use layout_fix_backends::{
 use layout_fix_core::{Config, KeyPos, LayoutSet};
 
 use buffer::{Buffer, Typed, is_printable};
-use hotkey::{Hotkey, Mods};
 use input::Input;
+use tray::LayoutTray;
+
+use crate::hotkey::{Hotkey, Mods};
 
 use crate::{
     log::{self, log},
@@ -57,6 +63,9 @@ struct Daemon {
     kbd: VirtualKeyboard,
     kde: Option<KdeLayouts>,
     active_window: Option<ActiveWindow>,
+    /// Off switch from the tray: ignore hotkeys and typing.
+    enabled: Arc<AtomicBool>,
+    tray: Option<ksni::blocking::Handle<LayoutTray>>,
     held: HashSet<u16>,
     buffer: Buffer,
     last: Option<LastRetype>,
@@ -88,8 +97,22 @@ pub fn run(set: LayoutSet, cfg: Config) -> Result<()> {
         }
     };
 
+    let enabled = Arc::new(AtomicBool::new(true));
+    let tray = cfg
+        .ui
+        .tray
+        .then(|| {
+            tray::start(LayoutTray {
+                enabled: enabled.clone(),
+                hotkeys: tray::describe(&cfg),
+            })
+        })
+        .flatten();
+
     let mut d = Daemon {
         active_window,
+        enabled,
+        tray,
         hotkeys: parse_hotkeys(&cfg),
         cfg_mtime: config_mtime(),
         cfg_checked: Instant::now(),
@@ -171,6 +194,10 @@ impl Daemon {
         match Config::load() {
             Ok(cfg) => {
                 self.hotkeys = parse_hotkeys(&cfg);
+                if let Some(t) = &self.tray {
+                    let text = tray::describe(&cfg);
+                    t.update(|t| t.hotkeys = text);
+                }
                 self.cfg = cfg;
                 log("config: reloaded");
             }
@@ -196,6 +223,11 @@ impl Daemon {
             return;
         }
         if value == 0 {
+            return;
+        }
+        if !self.enabled.load(Ordering::Relaxed) {
+            self.buffer.clear();
+            self.touched();
             return;
         }
         self.reload_config_if_changed();

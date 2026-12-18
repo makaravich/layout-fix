@@ -33,6 +33,8 @@ through a virtual keyboard and talks to the desktop over D-Bus.
   temporary clipboard content so clipboard managers (Klipper) don't record it.
 - Skips terminals for the selection hotkey (it works through Ctrl+C, which
   would interrupt the program running there).
+- Tray icon: click to turn it off and on; menu with settings and the log.
+- Settings window (`layout-fix settings`) for hotkeys, layouts and exceptions.
 
 ## How it works
 
@@ -94,15 +96,34 @@ cp dist/layout-fix.service ~/.config/systemd/user/
 # adjust ExecStart if the binary is not in ~/.local/bin
 systemctl --user daemon-reload
 systemctl --user enable --now layout-fix
+
+# 4. Optional: "layout-fix Settings" in the application menu
+cp dist/layout-fix-settings.desktop ~/.local/share/applications/
 ```
 
 Turn off other layout switchers that use the same keys (easy-switcher, xneur,
 a desktop shortcut on Pause), otherwise both will react.
 
+## Tray and settings
+
+The daemon shows a keyboard icon in the system tray:
+
+- **left click** turns layout-fix off and on (a pause emblem marks "off";
+  while off, hotkeys are ignored and nothing is remembered);
+- **menu**: Enabled, Settings…, Open log, Quit;
+- the tooltip lists the current hotkeys.
+
+**Settings…** (or `layout-fix settings`, or "layout-fix Settings" in the
+application menu) opens a window for everything in the config file: hotkeys
+(modifiers + key from a list), preferred layouts, the repeated-press cycle,
+apps where the selection hotkey is skipped, the tray icon, and start / stop /
+restart of the service. Saved changes reach the daemon within ~2 seconds.
+
 ## Configuration
 
 `~/.config/layout-fix/config.toml`. Every key is optional; the daemon picks
-up changes within a couple of seconds.
+up changes within a couple of seconds. The settings window writes the same
+file (without comments).
 
 ```bash
 layout-fix config init      # write the commented defaults
@@ -111,6 +132,9 @@ layout-fix config show      # print the effective settings
 ```
 
 ```toml
+[ui]
+tray = true                 # tray icon (applies when the daemon starts)
+
 [hotkeys]
 word = "Pause"              # modifiers: Ctrl, Shift, Alt, Meta; "" disables
 phrase = "Shift+Pause"
@@ -138,6 +162,7 @@ echo 'руддщ' | layout-fix convert           # -> hello
 layout-fix convert --to by 'Lpzre.'         # -> Дзякую
 layout-fix convert-selection                # one-shot selection fix, for a DE shortcut
 layout-fix daemon                           # what the systemd unit runs
+layout-fix settings                         # settings window
 ```
 
 `convert-selection` is for setups without the daemon: bind it to a key in
@@ -180,7 +205,6 @@ while debugging.
 ## Roadmap
 
 - Layout switching for GNOME, Sway / Hyprland and plain X11
-- Tray icon and a settings window
 - Packages: .deb, AUR
 
 ## Development
@@ -192,7 +216,7 @@ cargo clippy --all-targets -- -D warnings
 
 Crates: `crates/core` (XKB tables, conversion, config), `crates/backends`
 (clipboard, uinput, Plasma D-Bus, KWin script), `crates/cli` (the
-`layout-fix` binary and daemon).
+`layout-fix` binary: CLI, daemon with tray, egui settings window).
 
 ## License
 

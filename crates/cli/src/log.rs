@@ -4,23 +4,30 @@
 /// Append a line to $XDG_STATE_HOME/layout-fix.log (hotkey runs have no terminal).
 pub fn log(msg: &str) {
     use std::io::Write;
-    let dir = std::env::var_os("XDG_STATE_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/state"))
-        });
-    let Some(dir) = dir else { return };
-    let _ = std::fs::create_dir_all(&dir);
+    let Some(path) = path() else { return };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(dir.join("layout-fix.log"))
+        .open(path)
     {
         let t = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
         let _ = writeln!(f, "{t} {msg}");
     }
+}
+
+/// $XDG_STATE_HOME/layout-fix.log
+pub fn path() -> Option<std::path::PathBuf> {
+    std::env::var_os("XDG_STATE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/state"))
+        })
+        .map(|d| d.join("layout-fix.log"))
 }
 
 /// Typed text goes to the log only with LAYOUT_FIX_DEBUG=1; otherwise just
