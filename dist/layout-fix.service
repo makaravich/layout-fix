@@ -1,0 +1,12 @@
+[Unit]
+Description=layout-fix: fix text typed in the wrong keyboard layout
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/layout-fix daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

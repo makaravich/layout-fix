@@ -1,0 +1,3 @@
+# Let members of the "input" group create virtual keyboards (/dev/uinput).
+# Many distros already ship an equivalent rule.
+KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
