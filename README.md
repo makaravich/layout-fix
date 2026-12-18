@@ -75,6 +75,29 @@ Adapters for other desktops are planned.
 
 ## Install
 
+### Ubuntu 22.04+ / Debian 12+ (.deb)
+
+Download the `.deb` from the [latest release](https://github.com/makaravich/layout-fix/releases/latest), then:
+
+```bash
+sudo apt install ./layout-fix_*_amd64.deb
+sudo usermod -aG input "$USER"            # read keyboards, create a virtual keyboard
+# log out and back in (group change), then:
+systemctl --user enable --now layout-fix
+```
+
+The package installs the binary, a systemd user unit, the
+"layout-fix Settings" menu entry and a udev rule for `/dev/uinput`.
+
+### Other distributions (binary tarball)
+
+The release also has `layout-fix-<version>-x86_64-linux.tar.gz` with the
+binary and the same service, desktop and udev files: put `layout-fix` into
+your `PATH`, adjust `ExecStart` in `layout-fix.service` and follow steps 2–4
+below. An Arch `PKGBUILD` is in [`dist/aur`](dist/aur).
+
+### From source
+
 Requirements: Rust (stable), `libxkbcommon-dev`, `pkg-config`, and your user
 in the `input` group (to read keyboards and create a virtual keyboard).
 
@@ -205,7 +228,7 @@ while debugging.
 ## Roadmap
 
 - Layout switching for GNOME, Sway / Hyprland and plain X11
-- Packages: .deb, AUR
+- AUR package
 
 ## Development
 

@@ -20,3 +20,27 @@ layout-fix-backends = { version = "0.1.0", path = "../backends" }
 layout-fix-core = { version = "0.1.0", path = "../core" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+
+[package.metadata.deb]
+maintainer = "Dzmitry Makarski <d.makarski@gmail.com>"
+copyright = "2026, Dzmitry Makarski <d.makarski@gmail.com>"
+license-file = ["../../LICENSE", "0"]
+section = "utils"
+priority = "optional"
+extended-description = """\
+Retypes the last word or phrase typed in the wrong keyboard layout \
+(Pause, Shift+Pause) and converts selected text in place (Ctrl+Pause), \
+switching the keyboard layout too. Works under Wayland: reads the keyboard \
+through evdev, types through a uinput virtual keyboard and talks to KDE \
+Plasma over D-Bus. Includes a tray icon and a settings window."""
+# eframe loads GL and Wayland libraries at run time, dpkg-shlibdeps can't see them.
+depends = "$auto, libegl1, libwayland-client0"
+recommends = "xdg-utils"
+maintainer-scripts = "../../dist/debian/"
+assets = [
+    ["target/release/layout-fix", "usr/bin/", "755"],
+    ["../../dist/pkg/layout-fix.service", "usr/lib/systemd/user/", "644"],
+    ["../../dist/layout-fix-settings.desktop", "usr/share/applications/", "644"],
+    ["../../dist/70-layout-fix-uinput.rules", "usr/lib/udev/rules.d/", "644"],
+    ["../../README.md", "usr/share/doc/layout-fix/README.md", "644"],
+]

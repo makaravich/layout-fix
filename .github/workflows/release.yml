@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # build packages as artifacts, without a release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # The oldest supported Ubuntu: glibc 2.35 keeps the binary usable on
+    # Ubuntu 22.04+ and Debian 12+.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev pkg-config xkb-data
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - run: cargo install cargo-deb --locked
+      - run: cargo deb -p layout-fix --locked
+      - name: Tarball and checksums
+        run: |
+          ver=$(cargo pkgid -p layout-fix | sed 's/.*[#@]//')
+          name="layout-fix-$ver-x86_64-linux"
+          mkdir "$name"
+          cp target/release/layout-fix README.md LICENSE dist/pkg/layout-fix.service \
+             dist/layout-fix-settings.desktop dist/70-layout-fix-uinput.rules "$name/"
+          tar czf "$name.tar.gz" "$name"
+          cp target/debian/*.deb .
+          sha256sum *.deb "$name.tar.gz" > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            *.deb
+            *.tar.gz
+            SHA256SUMS
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          ver=$(cargo pkgid -p layout-fix | sed 's/.*[#@]//')
+          if [ "v$ver" != "$tag" ]; then echo "tag $tag does not match version $ver"; exit 1; fi
+          # Notes: the CHANGELOG section of this version.
+          awk -v v="$ver" '$0 ~ "^## \\[?"v {f=1; next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          gh release create "$tag" *.deb *.tar.gz SHA256SUMS \
+            --title "layout-fix $tag" --notes-file notes.md

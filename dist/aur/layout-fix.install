@@ -1,0 +1,7 @@
+post_install() {
+  cat <<'MSG'
+layout-fix installed. For each user who wants it:
+  sudo usermod -aG input "$USER"            # then log out and back in
+  systemctl --user enable --now layout-fix
+MSG
+}
