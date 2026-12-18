@@ -266,6 +266,12 @@ impl Daemon {
         }
         let result = match action {
             Action::Selection => {
+                // KWin may not have been ready when the daemon started.
+                if self.active_window.is_none() {
+                    self.active_window = ActiveWindow::start()
+                        .inspect_err(|e| log(&format!("focused app tracking: {e:#}")))
+                        .ok();
+                }
                 let class = self.active_window.as_ref().map(ActiveWindow::class);
                 if let Some(class) = &class
                     && self.cfg.selection.skips(class)
