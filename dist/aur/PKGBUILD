@@ -11,7 +11,7 @@ makedepends=('cargo')
 optdepends=('xdg-utils: "Open log" in the tray menu')
 install=layout-fix.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('9c41a5eb618048eafc70ae8980fa2c30df7e12a9b3e62a191b7e27aed57815a3')
 
 prepare() {
   cd "$pkgname-$pkgver"
