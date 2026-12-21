@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 — 2026-12-21
+
+- Ctrl+Pause with nothing selected no longer forgets what was typed, so
+  Pause / Shift+Pause right after it still work.
+- Tray menu: "Pause Layout Fix" / "Resume Layout Fix" instead of a checkable
+  "Enabled" item, whose check mark Plasma did not draw.
+- The app is shown as "Layout Fix" in the tray, the settings window and the
+  application menu.
+- If KWin is not ready when the service starts, focused-app tracking (which
+  skips terminals for Ctrl+Pause) is retried on the first Ctrl+Pause.
+
 ## 0.1.0 — 2026-12-18
 
 First release. Tested on KDE Plasma 6.6 (Wayland), Ubuntu 26.04.

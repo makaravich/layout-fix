@@ -1625,7 +1625,7 @@ dependencies = [
 
 [[package]]
 name = "layout-fix"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1640,7 +1640,7 @@ dependencies = [
 
 [[package]]
 name = "layout-fix-backends"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "evdev",
@@ -1651,7 +1651,7 @@ dependencies = [
 
 [[package]]
 name = "layout-fix-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "toml",
