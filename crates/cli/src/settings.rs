@@ -334,7 +334,7 @@ impl SettingsApp {
             } else {
                 ("stopped", ui.visuals().warn_fg_color)
             };
-            ui.label("layout-fix daemon is");
+            ui.label("Layout Fix service is");
             ui.colored_label(color, text);
             if self.service_running {
                 if ui.button("Restart").clicked() {
@@ -438,14 +438,14 @@ fn systemctl(action: &str) {
 pub fn run() -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("layout-fix settings")
+            .with_title("Layout Fix Settings")
             .with_app_id("layout-fix-settings")
             .with_inner_size([640.0, 720.0])
             .with_min_inner_size([480.0, 400.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "layout-fix settings",
+        "Layout Fix Settings",
         options,
         Box::new(|_cc| Ok(Box::new(SettingsApp::new()))),
     )

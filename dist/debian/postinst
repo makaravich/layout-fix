@@ -11,7 +11,7 @@ if [ "$1" = "configure" ]; then
 layout-fix installed. For each user who wants it:
   sudo usermod -aG input "$USER"            # then log out and back in
   systemctl --user enable --now layout-fix  # start now and with every login
-Settings: "layout-fix Settings" in the application menu.
+Settings: "Layout Fix Settings" in the application menu.
 
 MSG
 fi

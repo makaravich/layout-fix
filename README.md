@@ -87,7 +87,7 @@ systemctl --user enable --now layout-fix
 ```
 
 The package installs the binary, a systemd user unit, the
-"layout-fix Settings" menu entry and a udev rule for `/dev/uinput`.
+"Layout Fix Settings" menu entry and a udev rule for `/dev/uinput`.
 
 ### Other distributions (binary tarball)
 
@@ -120,7 +120,7 @@ cp dist/layout-fix.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now layout-fix
 
-# 4. Optional: "layout-fix Settings" in the application menu
+# 4. Optional: "Layout Fix Settings" in the application menu
 cp dist/layout-fix-settings.desktop ~/.local/share/applications/
 ```
 
@@ -133,10 +133,10 @@ The daemon shows a keyboard icon in the system tray:
 
 - **left click** turns layout-fix off and on (a pause emblem marks "off";
   while off, hotkeys are ignored and nothing is remembered);
-- **menu**: Enabled, Settings…, Open log, Quit;
+- **menu**: Pause / Resume, Settings…, Open log, Quit;
 - the tooltip lists the current hotkeys.
 
-**Settings…** (or `layout-fix settings`, or "layout-fix Settings" in the
+**Settings…** (or `layout-fix settings`, or "Layout Fix Settings" in the
 application menu) opens a window for everything in the config file: hotkeys
 (modifiers + key from a list), preferred layouts, the repeated-press cycle,
 apps where the selection hotkey is skipped, the tray icon, and start / stop /

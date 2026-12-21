@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=layout-fix Settings
+Name=Layout Fix Settings
 Comment=Fix text typed in the wrong keyboard layout
 Exec=layout-fix settings
 Icon=input-keyboard

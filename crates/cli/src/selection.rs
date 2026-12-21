@@ -34,13 +34,13 @@ pub fn pick_target(set: &LayoutSet, cfg: &Config, text: &str, to: Option<usize>)
 
 /// Selected text -> converted text, typed over the selection via the
 /// clipboard (Ctrl+V); the previous clipboard is restored afterwards.
-/// `to` overrides the target layout.
+/// `to` overrides the target layout. Returns whether the text was replaced.
 pub fn run(
     set: &LayoutSet,
     cfg: &Config,
     to: Option<usize>,
     kbd: &mut VirtualKeyboard,
-) -> Result<()> {
+) -> Result<bool> {
     let r = run_inner(set, cfg, to, kbd);
     if let Err(e) = &r {
         log(&format!("selection error: {e:#}"));
@@ -53,7 +53,7 @@ fn run_inner(
     cfg: &Config,
     to: Option<usize>,
     kbd: &mut VirtualKeyboard,
-) -> Result<()> {
+) -> Result<bool> {
     log("selection: start");
     let kde = KdeLayouts::connect().ok();
     let original_layout = kde.as_ref().and_then(|k| k.current().ok());
@@ -94,7 +94,7 @@ fn run_inner(
     }
     saved.restore_detached(crate::SERVE_CLIPBOARD)?;
     log("done");
-    result.map(|_| ())
+    result.map(|t| t.is_some())
 }
 
 /// Put a unique marker into the clipboard, press Ctrl+C and return what the

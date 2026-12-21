@@ -11,7 +11,7 @@ use std::{
 use ksni::{
     MenuItem, Status, ToolTip, Tray,
     blocking::{Handle, TrayMethods},
-    menu::{CheckmarkItem, StandardItem},
+    menu::StandardItem,
 };
 
 use crate::log::{self, log};
@@ -57,7 +57,7 @@ impl Tray for LayoutTray {
     }
 
     fn title(&self) -> String {
-        "layout-fix".into()
+        "Layout Fix".into()
     }
 
     fn icon_name(&self) -> String {
@@ -78,7 +78,7 @@ impl Tray for LayoutTray {
 
     fn tool_tip(&self) -> ToolTip {
         ToolTip {
-            title: "layout-fix".into(),
+            title: "Layout Fix".into(),
             description: if self.is_enabled() {
                 self.hotkeys.clone()
             } else {
@@ -96,9 +96,19 @@ impl Tray for LayoutTray {
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
-            CheckmarkItem {
-                label: "Enabled".into(),
-                checked: self.is_enabled(),
+            // A plain item named after the action: Plasma's tray menu does not
+            // show the check mark of a checkable item reliably.
+            StandardItem {
+                label: if self.is_enabled() {
+                    "Pause Layout Fix".into()
+                } else {
+                    "Resume Layout Fix".into()
+                },
+                icon_name: if self.is_enabled() {
+                    "media-playback-pause".into()
+                } else {
+                    "media-playback-start".into()
+                },
                 activate: Box::new(|t: &mut Self| {
                     t.enabled.fetch_xor(true, Ordering::Relaxed);
                     log(&format!("tray: enabled = {}", t.is_enabled()));

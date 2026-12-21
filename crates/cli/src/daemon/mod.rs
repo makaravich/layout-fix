@@ -282,9 +282,13 @@ impl Daemon {
                     return;
                 }
                 let r = selection::run(&self.set, &self.cfg, None, &mut self.kbd);
-                self.buffer.clear();
-                self.last = None;
-                r
+                // Nothing selected leaves the text alone: keep what was typed,
+                // so Pause / Shift+Pause still work right after.
+                if !matches!(r, Ok(false)) {
+                    self.buffer.clear();
+                    self.last = None;
+                }
+                r.map(|_| ())
             }
             Action::Word | Action::Phrase => self.retype(action),
         };
