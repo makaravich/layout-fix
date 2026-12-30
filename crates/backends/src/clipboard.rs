@@ -1,5 +1,6 @@
-//! Wayland clipboard access through the data-control protocol
-//! (KWin, wlroots compositors). Works without window focus.
+//! Clipboard access without window focus: the Wayland data-control
+//! protocol where the compositor has it (KWin, wlroots), X11 selections
+//! otherwise (X11 sessions; GNOME, through Xwayland).
 
 use std::{
     io::{Read, Write},
@@ -9,9 +10,37 @@ use std::{
 use anyhow::{Context, Result, bail};
 use wl_clipboard_rs::{copy, paste};
 
+use crate::x11clip::{self, Selection};
+
+/// Whether the Wayland data-control protocol is usable; checked once.
+fn wayland() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OK.get_or_init(|| {
+        std::env::var_os("WAYLAND_DISPLAY").is_some()
+            && !matches!(
+                paste::get_mime_types(paste::ClipboardType::Regular, paste::Seat::Unspecified),
+                Err(paste::Error::MissingProtocol { .. }
+                    | paste::Error::WaylandConnection(_)
+                    | paste::Error::SocketOpenError(_))
+            )
+    })
+}
+
+/// "Wayland data-control" or "X11", for the log.
+pub fn backend_name() -> &'static str {
+    if wayland() {
+        "Wayland data-control"
+    } else {
+        "X11 selections"
+    }
+}
+
 /// Text of the PRIMARY selection, i.e. whatever is currently highlighted.
 /// `Ok(None)` when nothing is selected.
 pub fn primary_text() -> Result<Option<String>> {
+    if !wayland() {
+        return x11clip::text(Selection::Primary);
+    }
     match paste::get_contents(
         paste::ClipboardType::Primary,
         paste::Seat::Unspecified,
@@ -31,6 +60,9 @@ pub fn primary_text() -> Result<Option<String>> {
 
 /// Text of the regular clipboard, `Ok(None)` when it holds no text.
 pub fn regular_text() -> Result<Option<String>> {
+    if !wayland() {
+        return x11clip::text(Selection::Clipboard);
+    }
     match paste::get_contents(
         paste::ClipboardType::Regular,
         paste::Seat::Unspecified,
@@ -58,6 +90,11 @@ impl Snapshot {
     /// Read all MIME types of the regular clipboard. Types whose data
     /// cannot be read are skipped; an empty clipboard gives an empty snapshot.
     pub fn take() -> Result<Self> {
+        if !wayland() {
+            return Ok(Self {
+                items: x11clip::snapshot()?,
+            });
+        }
         let types = match paste::get_mime_types_ordered(
             paste::ClipboardType::Regular,
             paste::Seat::Unspecified,
@@ -125,6 +162,9 @@ impl Snapshot {
     /// Put the snapshot back and serve it until something else is copied.
     /// Blocks, so it is meant to run in a detached child (see `restore_detached`).
     pub fn serve_foreground(self) -> Result<()> {
+        if !wayland() {
+            return x11clip::own(self.items)?.run();
+        }
         if self.is_empty() {
             copy::clear(copy::ClipboardType::Regular, copy::Seat::All)?;
             return Ok(());
@@ -143,7 +183,7 @@ impl Snapshot {
         Ok(())
     }
 
-    /// Restore the snapshot from a detached child process: a Wayland
+    /// Restore the snapshot from a detached child process: the
     /// clipboard lives only as long as the process that offers it.
     pub fn restore_detached(&self, serve_arg: &str) -> Result<()> {
         use std::os::unix::process::CommandExt;
@@ -168,6 +208,9 @@ impl Snapshot {
 /// Offer `text` in the regular clipboard from a background thread of this
 /// process. Marked sensitive so Klipper and similar managers skip it.
 pub fn set_text_temporary(text: &str) -> Result<()> {
+    if !wayland() {
+        return x11clip::set_text_background(text);
+    }
     let mut opts = copy::Options::new();
     opts.sensitive(true);
     opts.copy(

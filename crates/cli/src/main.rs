@@ -11,7 +11,12 @@ use log::log;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use layout_fix_backends::{clipboard::Snapshot, keys::VirtualKeyboard};
+use layout_fix_backends::{
+    clipboard::Snapshot,
+    desktop::{self, Kind},
+    gnome,
+    keys::VirtualKeyboard,
+};
 use layout_fix_core::{Config, LayoutSet, config, load_layouts, system};
 
 /// Hidden subcommand that keeps the restored clipboard alive.
@@ -54,6 +59,13 @@ enum Command {
     Daemon,
     /// Open the settings window.
     Settings,
+    /// Install (or remove) the GNOME Shell helper extension. The daemon
+    /// installs it by itself on GNOME; this is for doing it by hand.
+    GnomeExtension {
+        /// Disable and remove the user copy instead.
+        #[arg(long)]
+        remove: bool,
+    },
     /// Settings file: show, create or check it.
     Config {
         #[command(subcommand)]
@@ -89,6 +101,7 @@ fn main() -> Result<()> {
     match &cli.command {
         Command::Config { action } => return config_command(action, cli.layouts.as_deref()),
         Command::Settings => return settings::run(),
+        Command::GnomeExtension { remove } => return gnome_extension(*remove),
         _ => {}
     }
     // A broken settings file must not break the hotkey: fall back to defaults.
@@ -126,20 +139,37 @@ fn main() -> Result<()> {
                 .transpose()?;
             // Created early: the compositor ignores a new device for ~1 s.
             let mut kbd = VirtualKeyboard::new()?;
-            selection::run(&set, &cfg, to, &mut kbd)?;
+            let layouts = desktop::layouts(Kind::detect()).ok();
+            selection::run(&set, &cfg, to, layouts.as_deref(), &mut kbd)?;
         }
         Command::Daemon => daemon::run(set, cfg)?,
-        Command::Config { .. } | Command::Settings => unreachable!("handled above"),
+        Command::Config { .. } | Command::Settings | Command::GnomeExtension { .. } => {
+            unreachable!("handled above")
+        }
     }
     Ok(())
 }
 
 pub(crate) fn load_set(layouts: Option<&str>) -> Result<LayoutSet> {
-    let names = match layouts {
-        Some(list) => system::parse_lists(list, ""),
-        None => system::configured_layouts()
-            .context("no keyboard layouts found; pass --layouts us,ru")?,
-    };
+    if let Some(list) = layouts {
+        return Ok(load_layouts(&system::parse_lists(list, ""))?);
+    }
+    // The desktop's own list keeps indexes in step with its switcher; the
+    // config files are the fallback.
+    let from_desktop = desktop::layouts(Kind::detect())
+        .and_then(|l| l.list())
+        .ok()
+        .filter(|l| !l.is_empty());
+    if let Some(names) = &from_desktop {
+        match load_layouts(names) {
+            Ok(set) => return Ok(set),
+            Err(e) => log(&format!(
+                "desktop layouts {names:?}: {e}; using the config files"
+            )),
+        }
+    }
+    let names =
+        system::configured_layouts().context("no keyboard layouts found; pass --layouts us,ru")?;
     Ok(load_layouts(&names)?)
 }
 
@@ -199,4 +229,20 @@ fn convert(
             .auto_convert(text, selection::pick_target(set, cfg, text, to))
             .map_or_else(|| text.to_string(), |c| c.text)),
     }
+}
+
+fn gnome_extension(remove: bool) -> Result<()> {
+    if remove {
+        gnome::uninstall_extension()?;
+        println!("removed {}", gnome::UUID);
+        return Ok(());
+    }
+    match gnome::install_extension()? {
+        gnome::Install::Running => println!("{} is installed and running", gnome::UUID),
+        gnome::Install::NeedsRelogin => println!(
+            "{} is installed and enabled; log out and back in to load it",
+            gnome::UUID
+        ),
+    }
+    Ok(())
 }

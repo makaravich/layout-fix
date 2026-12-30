@@ -28,6 +28,7 @@ jobs:
           mkdir "$name"
           cp target/release/layout-fix README.md LICENSE dist/pkg/layout-fix.service \
              dist/layout-fix-settings.desktop dist/70-layout-fix-uinput.rules "$name/"
+          cp -r dist/gnome-extension "$name/"
           tar czf "$name.tar.gz" "$name"
           cp target/debian/*.deb .
           sha256sum *.deb "$name.tar.gz" > SHA256SUMS

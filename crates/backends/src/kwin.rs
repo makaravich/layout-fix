@@ -78,9 +78,11 @@ impl ActiveWindow {
 
         Ok(Self { class, _conn: conn })
     }
+}
 
+impl crate::desktop::Focus for ActiveWindow {
     /// Window class (app id) of the focused window, e.g. "org.kde.konsole".
-    pub fn class(&self) -> String {
+    fn class(&self) -> String {
         self.class.lock().unwrap().clone()
     }
 }

@@ -11,4 +11,6 @@ anyhow = "1.0.105"
 evdev = "0.13.2"
 serde = "1.0.230"
 wl-clipboard-rs = "0.9.5"
+x11rb = { version = "0.14.0", features = ["xkb"] }
 zbus = "5"
+layout-fix-core = { version = "0.2.0", path = "../core" }

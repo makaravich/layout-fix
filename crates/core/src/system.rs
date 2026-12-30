@@ -5,12 +5,45 @@ use std::{env, fs, path::PathBuf, process::Command};
 /// (layout, variant) pairs, e.g. [("us", ""), ("ru", "")].
 pub type LayoutNames = Vec<(String, String)>;
 
-/// Configured layouts: KDE kxkbrc, then `setxkbmap -query`, then
+/// Configured layouts from the files of the running desktop (GNOME
+/// input sources or KDE kxkbrc), then `setxkbmap -query`, then
 /// XKB_DEFAULT_LAYOUT. Returns None if nothing usable was found.
 pub fn configured_layouts() -> Option<LayoutNames> {
-    kde_layouts()
-        .or_else(setxkbmap_layouts)
-        .or_else(env_layouts)
+    let desktop = env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .to_ascii_uppercase();
+    let is = |name: &str| desktop.split(':').any(|d| d == name);
+    let first = if is("GNOME") {
+        gnome_layouts()
+    } else if is("KDE") {
+        kde_layouts()
+    } else {
+        None
+    };
+    first.or_else(setxkbmap_layouts).or_else(env_layouts)
+}
+
+fn gnome_layouts() -> Option<LayoutNames> {
+    let out = Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.input-sources", "sources"])
+        .output()
+        .ok()?;
+    non_empty(parse_gnome_sources(&String::from_utf8_lossy(&out.stdout)))
+}
+
+/// "[('xkb', 'us'), ('xkb', 'ru+phonetic'), ('ibus', 'mozc')]" -> xkb pairs.
+pub fn parse_gnome_sources(text: &str) -> LayoutNames {
+    let quoted: Vec<&str> = text.split('\'').skip(1).step_by(2).collect();
+    quoted
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|p| p[0] == "xkb")
+        .map(|p| {
+            let (name, variant) = p[1].split_once('+').unwrap_or((p[1], ""));
+            (name.to_string(), variant.to_string())
+        })
+        .collect()
 }
 
 /// Parse "us,ru" + ",phonetic" into pairs. Missing variants become "".
@@ -24,7 +57,8 @@ pub fn parse_lists(layouts: &str, variants: &str) -> LayoutNames {
         .collect()
 }
 
-fn kde_layouts() -> Option<LayoutNames> {
+/// Layouts and variants from KDE's kxkbrc.
+pub fn kde_layouts() -> Option<LayoutNames> {
     let dir = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;

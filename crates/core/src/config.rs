@@ -89,6 +89,11 @@ const DEFAULT_SKIP_APPS: &[&str] = &[
     "xfce4-terminal",
     "qterminal",
     "lxterminal",
+    "org.gnome.Console",
+    "gnome-terminal",
+    "mate-terminal",
+    "terminology",
+    "urxvt",
 ];
 
 impl SelectionConfig {
@@ -160,7 +165,8 @@ selection = "Ctrl+Pause"
 skip_apps = [
     "konsole", "yakuake", "ptyxis", "gnome-terminal-server", "kgx", "kitty",
     "alacritty", "foot", "wezterm", "ghostty", "xterm", "tilix", "terminator",
-    "xfce4-terminal", "qterminal", "lxterminal",
+    "xfce4-terminal", "qterminal", "lxterminal", "org.gnome.Console",
+    "gnome-terminal", "mate-terminal", "terminology", "urxvt",
 ]
 
 [convert]

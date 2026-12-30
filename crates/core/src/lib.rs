@@ -94,6 +94,20 @@ mod tests {
     }
 
     #[test]
+    fn parse_gnome_input_sources() {
+        assert_eq!(
+            system::parse_gnome_sources(
+                "[('xkb', 'us'), ('ibus', 'mozc'), ('xkb', 'ru+phonetic')]\n"
+            ),
+            vec![
+                ("us".to_string(), String::new()),
+                ("ru".to_string(), "phonetic".to_string())
+            ]
+        );
+        assert!(system::parse_gnome_sources("@a(ss) []").is_empty());
+    }
+
+    #[test]
     fn parse_layout_lists() {
         assert_eq!(
             system::parse_lists("us, ru,by", ",,latin"),

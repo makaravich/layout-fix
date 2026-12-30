@@ -1,0 +1,8 @@
+{
+  "uuid": "layout-fix@makaravich.github.io",
+  "name": "Layout Fix",
+  "description": "Lets the layout-fix service switch the keyboard layout and see which app is focused. Does nothing on its own.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/makaravich/layout-fix",
+  "version-name": "1"
+}

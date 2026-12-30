@@ -1,6 +1,7 @@
 # layout-fix
 
-Fix text typed in the wrong keyboard layout on Linux — including **Wayland**.
+Fix text typed in the wrong keyboard layout on Linux — **KDE Plasma, GNOME
+and X11**, Wayland included.
 
 You typed `Ghbdtn? rfr ltkf&` while you meant Russian. Press **Pause** and it
 becomes `Привет, как дела?`; the keyboard layout switches too. Select any text
@@ -10,10 +11,13 @@ cycle the text through all your layouts.
 Similar tools (Punto Switcher, xneur, Caramba) either don't run on Linux or
 need X11. layout-fix works under Wayland because it does not ask the
 compositor for anything it won't give: it reads the keyboard device, types
-through a virtual keyboard and talks to the desktop over D-Bus.
+through a virtual keyboard and asks the desktop itself to switch the layout
+(Plasma over D-Bus, GNOME through a tiny bundled Shell extension, X11 through
+XKB).
 
-> **Status:** early. Tested on **KDE Plasma 6.6 (Wayland)**, Ubuntu 26.04,
-> layouts `us, ru, pl, by`. Other desktops: see [Support](#support).
+> **Status:** early. Tested on Ubuntu 26.04 with layouts `us, ru, pl, by` in
+> **KDE Plasma 6.6 (Wayland and X11)** and **GNOME 50**. Other desktops: see
+> [Support](#support).
 
 ## What it does
 
@@ -41,9 +45,11 @@ through a virtual keyboard and talks to the desktop over D-Bus.
 ```
  physical keyboards ──evdev (read-only, no grab)──► daemon ──uinput──► virtual keyboard
                                                       │
-               remembers typed keys since Enter/click │ D-Bus: switch layout (Plasma)
-               Pause: Backspace × N, switch layout,   │ D-Bus: focused app (KWin script)
-               type the same keys again               │ Wayland data-control: clipboard
+               remembers typed keys since Enter/click │ switch layout, focused app:
+               Pause: Backspace × N, switch layout,   │   Plasma D-Bus + KWin script /
+               type the same keys again               │   GNOME Shell extension / X11 XKB
+                                                      │ clipboard: Wayland data-control
+                                                      │   or X11 selections
 ```
 
 - **Word / phrase.** The daemon keeps the keys you typed (key codes, not
@@ -64,14 +70,30 @@ through a virtual keyboard and talks to the desktop over D-Bus.
 
 ## Support
 
-| | KDE Plasma 6 Wayland | KDE Plasma X11 | GNOME | Sway / Hyprland |
-|---|---|---|---|---|
-| Word / phrase retype | ✅ tested | should work | ❌ no layout switching yet | ❌ no layout switching yet |
-| Selection | ✅ tested | should work | ❌ no data-control in Mutter | layout switching missing |
-| Skip terminals | ✅ | ✅ | — | — |
+| | KDE Plasma 6 Wayland | KDE Plasma X11 | GNOME 45+ | Other X11 (Xfce, MATE, Cinnamon, LXQt, WMs) | Sway / Hyprland |
+|---|---|---|---|---|---|
+| Word / phrase retype | ✅ tested | ✅ tested | ✅ tested (GNOME 50) | should work | ❌ not yet |
+| Selection | ✅ tested | ✅ tested | ✅ tested (GNOME 50) | should work | ❌ not yet |
+| Skip terminals | ✅ | ✅ | ✅ | ✅ (EWMH window managers) | — |
 
-Layout switching currently uses Plasma's `org.kde.keyboard` D-Bus service.
-Adapters for other desktops are planned.
+How each desktop is driven:
+
+- **KDE Plasma**: layouts through Plasma's `org.kde.keyboard` D-Bus
+  service, the focused app through a small KWin script.
+- **GNOME**: GNOME has no API for switching input sources or reading the
+  focused window, so layout-fix ships a tiny GNOME Shell extension
+  ("Layout Fix", `layout-fix@makaravich.github.io`) that exports these over
+  D-Bus. The daemon installs and enables it by itself; **log out and back
+  in once** so GNOME loads it. Only keyboard layouts take part, not IBus
+  input methods. The tray icon needs the AppIndicator extension (Ubuntu
+  has it by default).
+- **Other X11 sessions**: the layout is the XKB group (up to 4 layouts, as
+  set with `setxkbmap` or your desktop's keyboard settings), the focused app
+  is `_NET_ACTIVE_WINDOW`.
+- **Clipboard**: the Wayland data-control protocol where the compositor
+  has it (KWin, wlroots); otherwise X11 selections — in X11 sessions, and on
+  GNOME through Xwayland, which GNOME keeps in sync with the Wayland
+  clipboard.
 
 ## Install
 
@@ -87,7 +109,12 @@ systemctl --user enable --now layout-fix
 ```
 
 The package installs the binary, a systemd user unit, the
-"Layout Fix Settings" menu entry and a udev rule for `/dev/uinput`.
+"Layout Fix Settings" menu entry, a udev rule for `/dev/uinput` and the
+GNOME Shell helper extension.
+
+**On GNOME** (45 or newer, i.e. Ubuntu 24.04+): the service enables the
+helper extension on its first start and shows a notification — log out and
+back in once more so GNOME loads it.
 
 ### Other distributions (binary tarball)
 
@@ -186,6 +213,7 @@ layout-fix convert --to by 'Lpzre.'         # -> Дзякую
 layout-fix convert-selection                # one-shot selection fix, for a DE shortcut
 layout-fix daemon                           # what the systemd unit runs
 layout-fix settings                         # settings window
+layout-fix gnome-extension [--remove]       # install / remove the GNOME helper by hand
 ```
 
 `convert-selection` is for setups without the daemon: bind it to a key in
@@ -201,6 +229,10 @@ click / shortcut). The log at `~/.local/state/layout-fix.log` records
 actions and lengths, not text; set `LAYOUT_FIX_DEBUG=1` to log the text
 while debugging.
 
+The GNOME helper extension only lists and switches keyboard layouts and
+reports the class of the focused window (e.g. `org.gnome.Ptyxis`) to
+callers on your session bus; it reads no text.
+
 ## Troubleshooting
 
 - **Nothing happens.** `systemctl --user status layout-fix` and
@@ -210,8 +242,12 @@ while debugging.
   handling the same key, or the app ignores synthetic keys.
 - **Selection: "nothing selected".** The app did not copy on Ctrl+C (some
   apps use another shortcut), or the focus is on a menu.
-- **Which app is focused, as the daemon sees it:**
+- **Which app is focused, as the daemon sees it** (Plasma):
   `busctl --user call io.github.makaravich.LayoutFix /io/github/makaravich/LayoutFix io.github.makaravich.LayoutFix Current`
+- **GNOME: layouts do not switch.** Check that the extension runs:
+  `gnome-extensions info layout-fix@makaravich.github.io` (State: ACTIVE).
+  Right after installing, log out and back in once. Then:
+  `gdbus call --session -d org.gnome.Shell -o /io/github/makaravich/LayoutFix -m io.github.makaravich.LayoutFix.Shell.List`
 
 ## Known limitations
 
@@ -224,10 +260,14 @@ while debugging.
 - KDE cannot bind `Ctrl+Pause` as a desktop shortcut (Ctrl turns Pause into
   Break); the daemon reads it directly, so this only matters for
   `convert-selection` without the daemon.
+- X11 sessions: at most 4 layouts (an XKB limit). Clipboard data over about
+  16 MB is not restored after a selection conversion.
+- GNOME: IBus input methods (Japanese, Chinese...) are not switched to;
+  clipboard history extensions may record the short-lived marker text.
 
 ## Roadmap
 
-- Layout switching for GNOME, Sway / Hyprland and plain X11
+- Sway / Hyprland
 - AUR package
 
 ## Development
@@ -238,8 +278,10 @@ cargo clippy --all-targets -- -D warnings
 ```
 
 Crates: `crates/core` (XKB tables, conversion, config), `crates/backends`
-(clipboard, uinput, Plasma D-Bus, KWin script), `crates/cli` (the
-`layout-fix` binary: CLI, daemon with tray, egui settings window).
+(clipboard, uinput, Plasma / GNOME / X11 desktop adapters; `cargo run -p
+layout-fix-backends --example probe` pokes at them), `crates/cli` (the
+`layout-fix` binary: CLI, daemon with tray, egui settings window),
+`dist/gnome-extension` (the GNOME Shell helper).
 
 ## License
 

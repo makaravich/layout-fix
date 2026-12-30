@@ -2,7 +2,7 @@
 pkgname=layout-fix
 pkgver=0.1.1
 pkgrel=1
-pkgdesc="Fix text typed in the wrong keyboard layout (Wayland, KDE Plasma)"
+pkgdesc="Fix text typed in the wrong keyboard layout (KDE Plasma, GNOME, X11)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/makaravich/layout-fix"
 license=('MIT')
@@ -39,5 +39,7 @@ package() {
   install -Dm644 dist/layout-fix-settings.desktop "$pkgdir/usr/share/applications/layout-fix-settings.desktop"
   install -Dm644 dist/70-layout-fix-uinput.rules "$pkgdir/usr/lib/udev/rules.d/70-layout-fix-uinput.rules"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 -t "$pkgdir/usr/share/gnome-shell/extensions/layout-fix@makaravich.github.io" \
+    dist/gnome-extension/metadata.json dist/gnome-extension/extension.js
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

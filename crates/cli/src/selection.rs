@@ -7,7 +7,7 @@ use std::{thread::sleep, time::Duration};
 use anyhow::Result;
 use layout_fix_backends::{
     clipboard::{self, Snapshot},
-    kde::KdeLayouts,
+    desktop::Layouts,
     keys::{self, Key, VirtualKeyboard},
 };
 use layout_fix_core::{Config, LayoutSet, Script};
@@ -39,9 +39,10 @@ pub fn run(
     set: &LayoutSet,
     cfg: &Config,
     to: Option<usize>,
+    layouts: Option<&dyn Layouts>,
     kbd: &mut VirtualKeyboard,
 ) -> Result<bool> {
-    let r = run_inner(set, cfg, to, kbd);
+    let r = run_inner(set, cfg, to, layouts, kbd);
     if let Err(e) = &r {
         log(&format!("selection error: {e:#}"));
     }
@@ -52,11 +53,11 @@ fn run_inner(
     set: &LayoutSet,
     cfg: &Config,
     to: Option<usize>,
+    kde: Option<&dyn Layouts>,
     kbd: &mut VirtualKeyboard,
 ) -> Result<bool> {
     log("selection: start");
-    let kde = KdeLayouts::connect().ok();
-    let original_layout = kde.as_ref().and_then(|k| k.current().ok());
+    let original_layout = kde.and_then(|k| k.current().ok());
 
     let saved = Snapshot::take().unwrap_or_default();
     log(&format!("saved clipboard: {} types", saved.items.len()));
@@ -67,7 +68,7 @@ fn run_inner(
     // Shortcuts go through a Latin layout: some toolkits match Ctrl+C by
     // the produced character, which is Cyrillic in "ru".
     if let (Some(k), Some(latin)) = (
-        &kde,
+        kde,
         set.layouts.iter().position(|l| l.script == Script::Latin),
     ) && original_layout != Some(latin as u32)
     {
@@ -79,7 +80,7 @@ fn run_inner(
     match &result {
         Ok(Some(target)) => {
             let target = &set.layouts[*target];
-            if let Some(k) = &kde
+            if let Some(k) = kde
                 && let Err(e) = k.activate(&target.name, &target.variant)
             {
                 log(&format!("cannot switch layout: {e:#}"));
@@ -87,7 +88,7 @@ fn run_inner(
         }
         // Nothing converted: give the user back the layout they had.
         _ => {
-            if let (Some(k), Some(i)) = (&kde, original_layout) {
+            if let (Some(k), Some(i)) = (kde, original_layout) {
                 let _ = k.activate_index(i);
             }
         }

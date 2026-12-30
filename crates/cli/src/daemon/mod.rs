@@ -21,9 +21,10 @@ use std::{
 use anyhow::Result;
 use evdev::KeyCode;
 use layout_fix_backends::{
-    kde::KdeLayouts,
+    clipboard,
+    desktop::{self, Focus, Kind, Layouts},
+    gnome,
     keys::{self, VirtualKeyboard},
-    kwin::ActiveWindow,
 };
 use layout_fix_core::{Config, KeyPos, LayoutSet};
 
@@ -61,8 +62,9 @@ struct Daemon {
     cfg_checked: Instant,
     hotkeys: Vec<(Hotkey, Action)>,
     kbd: VirtualKeyboard,
-    kde: Option<KdeLayouts>,
-    active_window: Option<ActiveWindow>,
+    kind: Kind,
+    layouts: Option<Box<dyn Layouts>>,
+    focus: Option<Box<dyn Focus>>,
     /// Off switch from the tray: ignore hotkeys and typing.
     enabled: Arc<AtomicBool>,
     tray: Option<ksni::blocking::Handle<LayoutTray>>,
@@ -72,30 +74,42 @@ struct Daemon {
 }
 
 pub fn run(set: LayoutSet, cfg: Config) -> Result<()> {
-    let kde = KdeLayouts::connect().ok();
-    match kde.as_ref().map(|k| k.list()) {
-        Some(Ok(list)) => {
-            let ours: Vec<(String, String)> = set
-                .layouts
-                .iter()
-                .map(|l| (l.name.clone(), l.variant.clone()))
-                .collect();
-            if list != ours {
-                log(&format!(
-                    "warning: Plasma layouts {list:?} differ from {ours:?}"
-                ));
+    let kind = Kind::detect();
+    log(&format!(
+        "daemon: desktop {}, clipboard via {}",
+        kind.name(),
+        clipboard::backend_name()
+    ));
+    if kind == Kind::Gnome {
+        match gnome::install_extension() {
+            Ok(gnome::Install::Running) => {}
+            Ok(gnome::Install::NeedsRelogin) => {
+                log("GNOME: Layout Fix extension installed, active after the next login");
+                notify(
+                    "Log out and back in once: GNOME loads the Layout Fix \
+                     extension at login. Until then layouts cannot be switched.",
+                );
             }
+            Err(e) => log(&format!("GNOME: cannot install the extension: {e:#}")),
         }
-        _ => log("warning: Plasma keyboard service not found, layouts will not switch"),
     }
 
-    let active_window = match ActiveWindow::start() {
-        Ok(a) => Some(a),
-        Err(e) => {
-            log(&format!("warning: cannot track the focused app: {e:#}"));
-            None
+    let layouts = connect_layouts(kind);
+    if let Some(l) = &layouts
+        && let Ok(list) = l.list()
+    {
+        let ours: Vec<(String, String)> = set
+            .layouts
+            .iter()
+            .map(|l| (l.name.clone(), l.variant.clone()))
+            .collect();
+        if list != ours {
+            log(&format!(
+                "warning: desktop layouts {list:?} differ from {ours:?}"
+            ));
         }
-    };
+    }
+    let focus = connect_focus(kind);
 
     let enabled = Arc::new(AtomicBool::new(true));
     let tray = cfg
@@ -110,7 +124,9 @@ pub fn run(set: LayoutSet, cfg: Config) -> Result<()> {
         .flatten();
 
     let mut d = Daemon {
-        active_window,
+        kind,
+        layouts,
+        focus,
         enabled,
         tray,
         hotkeys: parse_hotkeys(&cfg),
@@ -119,7 +135,6 @@ pub fn run(set: LayoutSet, cfg: Config) -> Result<()> {
         set,
         cfg,
         kbd: VirtualKeyboard::new()?,
-        kde,
         held: HashSet::new(),
         buffer: Buffer::default(),
         last: None,
@@ -266,13 +281,11 @@ impl Daemon {
         }
         let result = match action {
             Action::Selection => {
-                // KWin may not have been ready when the daemon started.
-                if self.active_window.is_none() {
-                    self.active_window = ActiveWindow::start()
-                        .inspect_err(|e| log(&format!("focused app tracking: {e:#}")))
-                        .ok();
+                // The desktop may not have been ready when the daemon started.
+                if self.focus.is_none() {
+                    self.focus = connect_focus(self.kind);
                 }
-                let class = self.active_window.as_ref().map(ActiveWindow::class);
+                let class = self.focus.as_ref().map(|f| f.class());
                 if let Some(class) = &class
                     && self.cfg.selection.skips(class)
                 {
@@ -281,7 +294,13 @@ impl Daemon {
                     ));
                     return;
                 }
-                let r = selection::run(&self.set, &self.cfg, None, &mut self.kbd);
+                let r = selection::run(
+                    &self.set,
+                    &self.cfg,
+                    None,
+                    self.layouts.as_deref(),
+                    &mut self.kbd,
+                );
                 // Nothing selected leaves the text alone: keep what was typed,
                 // so Pause / Shift+Pause still work right after.
                 if !matches!(r, Ok(false)) {
@@ -313,12 +332,15 @@ impl Daemon {
             .map(|t| (u32::from(t.code) + 8, t.level))
             .collect();
 
-        let Some(kde) = &self.kde else {
-            anyhow::bail!("layout switching needs Plasma");
+        if self.layouts.is_none() {
+            self.layouts = connect_layouts(self.kind);
+        }
+        let Some(layouts) = &self.layouts else {
+            anyhow::bail!("cannot switch layouts on {}", self.kind.name());
         };
-        let current = kde.current()? as usize;
+        let current = layouts.current()? as usize;
         if current >= self.set.layouts.len() {
-            anyhow::bail!("Plasma layout #{current} is not in the layout list");
+            anyhow::bail!("desktop layout #{current} is not in the layout list");
         }
 
         let window = Duration::from_secs(self.cfg.cycle.window_seconds);
@@ -347,7 +369,7 @@ impl Daemon {
         ));
 
         self.kbd.tap(KeyCode::KEY_BACKSPACE, seg.len())?;
-        kde.activate_index(target as u32)?;
+        layouts.activate_index(target as u32)?;
         sleep(selection::LAYOUT_SETTLE);
         for t in &seg {
             self.kbd.type_key(KeyCode::new(t.code), t.level)?;
@@ -387,4 +409,30 @@ fn is_neutral(code: u16) -> bool {
     ]
     .iter()
     .any(|k| k.code() == code)
+}
+
+fn connect_layouts(kind: Kind) -> Option<Box<dyn Layouts>> {
+    desktop::layouts(kind)
+        .inspect_err(|e| log(&format!("warning: layouts will not switch: {e:#}")))
+        .ok()
+}
+
+fn connect_focus(kind: Kind) -> Option<Box<dyn Focus>> {
+    desktop::focus(kind)
+        .inspect_err(|e| log(&format!("warning: cannot track the focused app: {e:#}")))
+        .ok()
+}
+
+/// A desktop notification; best effort.
+fn notify(text: &str) {
+    let _ = std::process::Command::new("notify-send")
+        .args([
+            "-a",
+            "Layout Fix",
+            "-i",
+            "input-keyboard",
+            "Layout Fix",
+            text,
+        ])
+        .spawn();
 }

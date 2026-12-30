@@ -3,6 +3,8 @@
 use anyhow::{Context, Result, bail};
 use zbus::blocking::Connection;
 
+use crate::desktop::Layouts;
+
 const DEST: &str = "org.kde.keyboard";
 const PATH: &str = "/Layouts";
 const IFACE: &str = "org.kde.KeyboardLayouts";
@@ -17,28 +19,30 @@ impl KdeLayouts {
         let conn = Connection::session().context("no D-Bus session bus")?;
         Ok(Self { conn })
     }
+}
 
+impl Layouts for KdeLayouts {
     /// (layout, variant) pairs in Plasma's order.
-    pub fn list(&self) -> Result<Vec<(String, String)>> {
+    fn list(&self) -> Result<Vec<(String, String)>> {
         let reply = self
             .conn
             .call_method(Some(DEST), PATH, Some(IFACE), "getLayoutsList", &())
             .context("Plasma keyboard service is not available")?;
+        // (shortName, displayName, longName): no variant. The display name
+        // is empty on Wayland but equals the short name on X11.
         let list: Vec<(String, String, String)> = reply.body().deserialize()?;
-        Ok(list
-            .into_iter()
-            .map(|(name, variant, _)| (name, variant))
-            .collect())
+        let names: Vec<String> = list.into_iter().map(|(name, _, _)| name).collect();
+        Ok(with_variants(names, layout_fix_core::system::kde_layouts()))
     }
 
-    pub fn current(&self) -> Result<u32> {
+    fn current(&self) -> Result<u32> {
         let reply = self
             .conn
             .call_method(Some(DEST), PATH, Some(IFACE), "getLayout", &())?;
         Ok(reply.body().deserialize()?)
     }
 
-    pub fn activate_index(&self, index: u32) -> Result<()> {
+    fn activate_index(&self, index: u32) -> Result<()> {
         let reply = self
             .conn
             .call_method(Some(DEST), PATH, Some(IFACE), "setLayout", &index)?;
@@ -48,16 +52,37 @@ impl KdeLayouts {
         }
         Ok(())
     }
+}
 
-    /// Activate the layout with this name and variant.
-    pub fn activate(&self, name: &str, variant: &str) -> Result<()> {
-        let Some(index) = self
-            .list()?
-            .iter()
-            .position(|(n, v)| n == name && v == variant)
-        else {
-            bail!("layout {name} is not configured in Plasma");
-        };
-        self.activate_index(index as u32)
+/// Pair Plasma's layout names with the variants from kxkbrc when both
+/// lists describe the same layouts; otherwise no variants.
+fn with_variants(
+    names: Vec<String>,
+    config: Option<Vec<(String, String)>>,
+) -> Vec<(String, String)> {
+    match config {
+        Some(cfg)
+            if cfg.len() == names.len() && cfg.iter().zip(&names).all(|((n, _), m)| n == m) =>
+        {
+            cfg
+        }
+        _ => names.into_iter().map(|n| (n, String::new())).collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn variants_from_config() {
+        let names = vec!["us".to_string(), "ru".to_string()];
+        let cfg = vec![("us".into(), "".into()), ("ru".into(), "phonetic".into())];
+        assert_eq!(with_variants(names.clone(), Some(cfg.clone())), cfg);
+        let other = vec![("us".into(), "".into())];
+        assert_eq!(
+            with_variants(names, Some(other)),
+            vec![("us".into(), "".into()), ("ru".into(), "".into())]
+        );
     }
 }

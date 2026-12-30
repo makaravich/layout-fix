@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 — 2026-12-30
+
+Works beyond KDE Plasma Wayland now. Tested on Ubuntu 26.04 in Plasma 6.6
+(Wayland and X11) and GNOME 50.
+
+- **GNOME 45+**: a tiny bundled GNOME Shell extension ("Layout Fix") lets the
+  service switch layouts and see the focused app. The service installs and
+  enables it by itself; log out and back in once to load it. Also
+  `layout-fix gnome-extension [--remove]`.
+- **X11 sessions** (Plasma X11, Xfce, MATE, Cinnamon, LXQt, window
+  managers): layouts through XKB groups, focused app through
+  `_NET_ACTIVE_WINDOW`.
+- Clipboard through X11 selections where Wayland data-control is missing
+  (X11 sessions; GNOME via Xwayland).
+- The layout list comes from the desktop itself (Plasma, GNOME input
+  sources, XKB), with the config files as a fallback.
+- More terminals skipped by Ctrl+Pause: GNOME Console, GNOME Terminal,
+  MATE Terminal, Terminology, urxvt.
+- Packages ship the GNOME extension.
+
 ## 0.1.1 — 2026-12-21
 
 - Ctrl+Pause with nothing selected no longer forgets what was typed, so
