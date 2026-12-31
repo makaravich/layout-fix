@@ -1,6 +1,6 @@
 # Maintainer: Dzmitry Makarski <d.makarski@gmail.com>
 pkgname=layout-fix
-pkgver=0.1.1
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Fix text typed in the wrong keyboard layout (KDE Plasma, GNOME, X11)"
 arch=('x86_64' 'aarch64')
@@ -11,7 +11,7 @@ makedepends=('cargo')
 optdepends=('xdg-utils: "Open log" in the tray menu')
 install=layout-fix.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('aa1adbfff62ea832f36a2315ffd7ccc822f7887e810687aeac69a78a466cd724')
+sha256sums=('3af865917346e67f966b4f3c98d155b5a8cdfed5f24728c1638f2d1dec376e65')
 
 prepare() {
   cd "$pkgname-$pkgver"

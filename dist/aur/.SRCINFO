@@ -1,6 +1,6 @@
 pkgbase = layout-fix
-	pkgdesc = Fix text typed in the wrong keyboard layout (Wayland, KDE Plasma)
-	pkgver = 0.1.1
+	pkgdesc = Fix text typed in the wrong keyboard layout (KDE Plasma, GNOME, X11)
+	pkgver = 0.2.0
 	pkgrel = 1
 	url = https://github.com/makaravich/layout-fix
 	install = layout-fix.install
@@ -15,7 +15,7 @@ pkgbase = layout-fix
 	depends = wayland
 	depends = xkeyboard-config
 	optdepends = xdg-utils: "Open log" in the tray menu
-	source = layout-fix-0.1.1.tar.gz::https://github.com/makaravich/layout-fix/archive/refs/tags/v0.1.1.tar.gz
-	sha256sums = aa1adbfff62ea832f36a2315ffd7ccc822f7887e810687aeac69a78a466cd724
+	source = layout-fix-0.2.0.tar.gz::https://github.com/makaravich/layout-fix/archive/refs/tags/v0.2.0.tar.gz
+	sha256sums = 3af865917346e67f966b4f3c98d155b5a8cdfed5f24728c1638f2d1dec376e65
 
 pkgname = layout-fix
