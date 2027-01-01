@@ -98,6 +98,24 @@ fn main() -> Result<()> {
     }
 
     let cli = Cli::parse();
+    // Held for the daemon's lifetime: one daemon per user session.
+    let _lock = match cli.command {
+        Command::Daemon => match daemon_lock()? {
+            Some(lock) => Some(lock),
+            None => {
+                // Exit cleanly, so that systemd does not keep restarting us.
+                log("another layout-fix daemon is already running; exiting");
+                eprintln!("another layout-fix daemon is already running");
+                return Ok(());
+            }
+        },
+        _ => None,
+    };
+    if matches!(cli.command, Command::Daemon)
+        && let Some(name) = desktop::guess_wayland_display()
+    {
+        log(&format!("WAYLAND_DISPLAY was not set, using {name}"));
+    }
     match &cli.command {
         Command::Config { action } => return config_command(action, cli.layouts.as_deref()),
         Command::Settings => return settings::run(),
@@ -245,4 +263,13 @@ fn gnome_extension(remove: bool) -> Result<()> {
         ),
     }
     Ok(())
+}
+
+/// An exclusive lock in the runtime dir, so that a daemon started by the
+/// compositor's config and one started by systemd do not both act.
+fn daemon_lock() -> Result<Option<std::fs::File>> {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+    let path = std::path::Path::new(&dir).join("layout-fix.lock");
+    let file = std::fs::File::create(&path)?;
+    Ok(file.try_lock().is_ok().then_some(file))
 }

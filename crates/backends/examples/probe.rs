@@ -14,6 +14,8 @@ fn main() -> Result<()> {
         Ok("x11") => Kind::X11,
         Ok("gnome") => Kind::Gnome,
         Ok("kde") => Kind::Kde,
+        Ok("sway") => Kind::Sway,
+        Ok("hyprland") => Kind::Hyprland,
         _ => Kind::detect(),
     };
     println!(

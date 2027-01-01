@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — 2027-01-01
+
+- **Sway** and **Hyprland**: layouts and the focused window through their
+  IPC sockets; clipboard through Wayland data-control. Checked with Sway 1.11
+  and Hyprland 0.53 running nested. Start the service from the compositor's
+  config (see README).
+- The service finds the compositor and the Wayland display by itself when
+  started without the session's variables.
+- A second copy of the service exits at once instead of handling every key
+  press twice.
+
 ## 0.2.0 — 2026-12-30
 
 Works beyond KDE Plasma Wayland now. Tested on Ubuntu 26.04 in Plasma 6.6

@@ -1,7 +1,7 @@
 # layout-fix
 
-Fix text typed in the wrong keyboard layout on Linux — **KDE Plasma, GNOME
-and X11**, Wayland included.
+Fix text typed in the wrong keyboard layout on Linux — **KDE Plasma, GNOME,
+Sway, Hyprland and X11**, Wayland included.
 
 You typed `Ghbdtn? rfr ltkf&` while you meant Russian. Press **Pause** and it
 becomes `Привет, как дела?`; the keyboard layout switches too. Select any text
@@ -12,12 +12,13 @@ Similar tools (Punto Switcher, xneur, Caramba) either don't run on Linux or
 need X11. layout-fix works under Wayland because it does not ask the
 compositor for anything it won't give: it reads the keyboard device, types
 through a virtual keyboard and asks the desktop itself to switch the layout
-(Plasma over D-Bus, GNOME through a tiny bundled Shell extension, X11 through
-XKB).
+(Plasma over D-Bus, GNOME through a tiny bundled Shell extension, Sway and
+Hyprland over their IPC sockets, X11 through XKB).
 
 > **Status:** early. Tested on Ubuntu 26.04 with layouts `us, ru, pl, by` in
-> **KDE Plasma 6.6 (Wayland and X11)** and **GNOME 50**. Other desktops: see
-> [Support](#support).
+> **KDE Plasma 6.6 (Wayland and X11)** and **GNOME 50**. Sway 1.11 and
+> Hyprland 0.53 are checked nested (layouts, focused app, clipboard), not yet
+> as a full desktop session. Other desktops: see [Support](#support).
 
 ## What it does
 
@@ -70,11 +71,11 @@ XKB).
 
 ## Support
 
-| | KDE Plasma 6 Wayland | KDE Plasma X11 | GNOME 45+ | Other X11 (Xfce, MATE, Cinnamon, LXQt, WMs) | Sway / Hyprland |
-|---|---|---|---|---|---|
-| Word / phrase retype | ✅ tested | ✅ tested | ✅ tested (GNOME 50) | should work | ❌ not yet |
-| Selection | ✅ tested | ✅ tested | ✅ tested (GNOME 50) | should work | ❌ not yet |
-| Skip terminals | ✅ | ✅ | ✅ | ✅ (EWMH window managers) | — |
+| | KDE Plasma 6 Wayland | KDE Plasma X11 | GNOME 45+ | Sway | Hyprland | Other X11 (Xfce, MATE, Cinnamon, LXQt, WMs) |
+|---|---|---|---|---|---|---|
+| Word / phrase retype | ✅ tested | ✅ tested | ✅ tested (GNOME 50) | should work | should work | should work |
+| Selection | ✅ tested | ✅ tested | ✅ tested (GNOME 50) | should work | should work | should work |
+| Skip terminals | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (EWMH window managers) |
 
 How each desktop is driven:
 
@@ -87,6 +88,12 @@ How each desktop is driven:
   in once** so GNOME loads it. Only keyboard layouts take part, not IBus
   input methods. The tray icon needs the AppIndicator extension (Ubuntu
   has it by default).
+- **Sway**: layouts and the focused window (`app_id`, or the X11 class for
+  Xwayland windows) through the i3-compatible IPC socket (`$SWAYSOCK`).
+  Layouts are switched on all keyboards with
+  `input type:keyboard xkb_switch_layout N`.
+- **Hyprland**: the same through Hyprland's socket (what `hyprctl` uses):
+  `devices`, `activewindow` and `switchxkblayout`.
 - **Other X11 sessions**: the layout is the XKB group (up to 4 layouts, as
   set with `setxkbmap` or your desktop's keyboard settings), the focused app
   is `_NET_ACTIVE_WINDOW`.
@@ -115,6 +122,21 @@ GNOME Shell helper extension.
 **On GNOME** (45 or newer, i.e. Ubuntu 24.04+): the service enables the
 helper extension on its first start and shows a notification — log out and
 back in once more so GNOME loads it.
+
+**On Sway / Hyprland**: these usually do not start `graphical-session.target`,
+which the service waits for. Start the service from the compositor's config
+instead (after the `systemctl --user enable` above, or without it):
+
+```
+# Sway: ~/.config/sway/config
+exec systemctl --user start layout-fix
+
+# Hyprland: ~/.config/hypr/hyprland.conf
+exec-once = systemctl --user start layout-fix
+```
+
+If the service is started both ways, the second copy exits at once. The
+tray icon needs a tray, e.g. waybar's `tray` module.
 
 ### Other distributions (binary tarball)
 
@@ -248,6 +270,10 @@ callers on your session bus; it reads no text.
   `gnome-extensions info layout-fix@makaravich.github.io` (State: ACTIVE).
   Right after installing, log out and back in once. Then:
   `gdbus call --session -d org.gnome.Shell -o /io/github/makaravich/LayoutFix -m io.github.makaravich.LayoutFix.Shell.List`
+- **Sway / Hyprland: the service does not start after login.** See
+  [Install](#ubuntu-2204--debian-12-deb): start it from the compositor's
+  config. Compare the layouts the daemon sees (in the log) with
+  `swaymsg -t get_inputs` / `hyprctl devices`.
 
 ## Known limitations
 
@@ -267,7 +293,7 @@ callers on your session bus; it reads no text.
 
 ## Roadmap
 
-- Sway / Hyprland
+- Sway / Hyprland: test as a full desktop session
 - AUR package
 
 ## Development
@@ -278,7 +304,7 @@ cargo clippy --all-targets -- -D warnings
 ```
 
 Crates: `crates/core` (XKB tables, conversion, config), `crates/backends`
-(clipboard, uinput, Plasma / GNOME / X11 desktop adapters; `cargo run -p
+(clipboard, uinput, Plasma / GNOME / Sway / Hyprland / X11 desktop adapters; `cargo run -p
 layout-fix-backends --example probe` pokes at them), `crates/cli` (the
 `layout-fix` binary: CLI, daemon with tray, egui settings window),
 `dist/gnome-extension` (the GNOME Shell helper).

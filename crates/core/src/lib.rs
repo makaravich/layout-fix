@@ -3,6 +3,7 @@
 pub mod config;
 pub mod convert;
 pub mod keymap;
+pub mod registry;
 pub mod system;
 
 pub use config::Config;
